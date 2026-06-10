@@ -1,0 +1,186 @@
+-- ==========================================
+-- SISTEMA DE AGENDAMENTO CLÍNICO
+-- ==========================================
+
+CREATE DATABASE hospital;
+USE hospital;
+
+-- ==========================================
+-- TABELAS
+-- ==========================================
+
+CREATE TABLE medicos (
+    id_medico INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    especialidade VARCHAR(100) NOT NULL,
+    status_medico VARCHAR(20) DEFAULT 'Ativo'
+);
+
+CREATE TABLE pacientes (
+    id_paciente INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    telefone VARCHAR(20),
+    data_cadastro DATE DEFAULT (CURRENT_DATE)
+);
+
+CREATE TABLE consultas (
+    id_consulta INT AUTO_INCREMENT PRIMARY KEY,
+    id_medico INT NOT NULL,
+    id_paciente INT NOT NULL,
+    data_consulta DATE NOT NULL,
+    observacao VARCHAR(255),
+
+    FOREIGN KEY (id_medico) REFERENCES medicos(id_medico),
+    FOREIGN KEY (id_paciente) REFERENCES pacientes(id_paciente)
+);
+
+-- ==========================================
+-- INSERTS
+-- ==========================================
+
+INSERT INTO medicos (nome, especialidade) VALUES
+('Carlos Silva', 'Cardiologia'),
+('Ana Souza', 'Pediatria'),
+('Roberto Lima', 'Ortopedia'),
+('Fernanda Alves', 'Dermatologia'),
+('Juliana Costa', 'Neurologia');
+
+INSERT INTO pacientes (nome, telefone) VALUES
+('Pedro Santos', '43999999999'),
+('Maria Oliveira', '43988888888'),
+('Lucas Martins', '43977777777'),
+('Beatriz Rocha', '43966666666'),
+('Gabriel Ferreira', '43955555555');
+
+INSERT INTO consultas (id_medico, id_paciente, data_consulta, observacao) VALUES
+(1,1,'2026-07-01','Retorno'),
+(2,2,'2026-07-02','Primeira consulta'),
+(3,3,'2026-07-03','Avaliação'),
+(1,4,'2026-07-04','Exames'),
+(1,5,'2026-07-05','Rotina');
+
+-- ==========================================
+-- UPDATE
+-- ==========================================
+
+UPDATE pacientes
+SET telefone = '43911111111'
+WHERE id_paciente = 1;
+
+-- ==========================================
+-- DELETE
+-- ==========================================
+
+DELETE FROM consultas
+WHERE id_consulta = 5;
+
+-- ==========================================
+-- CONSULTAS
+-- ==========================================
+
+-- WHERE
+SELECT * FROM medicos
+WHERE especialidade = 'Cardiologia';
+
+-- LIKE
+SELECT * FROM pacientes
+WHERE nome LIKE 'M%';
+
+-- BETWEEN
+SELECT * FROM consultas
+WHERE data_consulta BETWEEN '2026-07-01' AND '2026-07-04';
+
+-- ORDER BY
+SELECT * FROM pacientes
+ORDER BY nome ASC;
+
+-- FUNÇÕES
+
+SELECT COUNT(*) AS TotalPacientes
+FROM pacientes;
+
+SELECT COUNT(*) AS TotalConsultas
+FROM consultas;
+
+SELECT LENGTH(nome) AS TamanhoNome
+FROM pacientes;
+
+-- JOIN
+
+SELECT
+    c.id_consulta,
+    m.nome AS Medico,
+    p.nome AS Paciente,
+    c.data_consulta
+FROM consultas c
+INNER JOIN medicos m
+ON c.id_medico = m.id_medico
+INNER JOIN pacientes p
+ON c.id_paciente = p.id_paciente;
+
+-- ==========================================
+-- TRIGGER
+-- BLOQUEAR CONSULTAS RETROATIVAS
+-- ==========================================
+
+DELIMITER $$
+
+CREATE TRIGGER validar_data_consulta
+BEFORE INSERT ON consultas
+FOR EACH ROW
+BEGIN
+    IF NEW.data_consulta < CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Nao e permitido cadastrar consultas em datas passadas';
+    END IF;
+END $$
+
+DELIMITER ;
+
+-- ==========================================
+-- STORED PROCEDURE
+-- ==========================================
+
+DELIMITER $$
+
+CREATE PROCEDURE VerificarAgenda(IN medicoID INT)
+BEGIN
+
+    DECLARE totalConsultas INT;
+
+    SELECT COUNT(*)
+    INTO totalConsultas
+    FROM consultas
+    WHERE id_medico = medicoID;
+
+    IF totalConsultas >= 3 THEN
+        SELECT 'Agenda Lotada' AS Situacao;
+    ELSE
+        SELECT 'Agenda Disponivel' AS Situacao;
+    END IF;
+
+END $$
+
+DELIMITER ;
+
+CALL VerificarAgenda(1);
+
+-- ==========================================
+-- ÍNDICE
+-- ==========================================
+
+CREATE INDEX idx_nome_paciente
+ON pacientes(nome);
+
+-- ==========================================
+-- SEGURANÇA
+-- ==========================================
+
+CREATE USER 'recepcionista'@'localhost'
+IDENTIFIED BY '123456';
+
+GRANT SELECT, INSERT, UPDATE
+ON hospital.*
+TO 'recepcionista'@'localhost';
+
+FLUSH PRIVILEGES;
